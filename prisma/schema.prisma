@@ -137,6 +137,8 @@ model AuctionPosition {
   dismantlingCost Float?
   materialValue   Float?
 
+  incomingGoodsReceipts IncomingGoodsReceipt[]
+
   createdAt DateTime @default(now())
 }
 
@@ -229,7 +231,29 @@ model ProjectDocument {
   projectId String
   project   Project @relation(fields: [projectId], references: [id])
 
+  incomingGoodsReceipt IncomingGoodsReceipt?
+
   createdAt DateTime @default(now())
+}
+
+model IncomingGoodsReceipt {
+  id               String         @id @default(cuid())
+  auctionPositionId String
+  auctionPosition  AuctionPosition @relation(fields: [auctionPositionId], references: [id], onDelete: Cascade)
+
+  receivedAt      DateTime
+  weighSlipNumber String?
+  quantity        Float
+  metalShare      Float?
+  note            String?
+
+  documentId String?         @unique
+  document   ProjectDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([auctionPositionId])
 }
 
 model Activity {
