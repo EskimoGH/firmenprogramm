@@ -38,6 +38,7 @@ const [type,setType] = useState<
   "ORDER" |
   "EXECUTION" |
   "INVOICE" |
+  "DELIVERY_NOTE" |
   "OTHER"
 >("OTHER")
 
@@ -252,8 +253,12 @@ onChange={(e)=>
 04 Rechnung
 </option>
 
+<option value="DELIVERY_NOTE">
+05 Wiegeschein
+</option>
+
 <option value="OTHER">
-05 Sonstiges
+06 Sonstiges
 </option>
 
 
