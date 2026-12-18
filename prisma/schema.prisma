@@ -92,6 +92,7 @@ model Calculation {
   title   String?
   active  Boolean @default(false)
   awarded Boolean @default(false)
+  awardedAt DateTime?
 
   summary         CalculationSummary?
   positions       AuctionPosition[]

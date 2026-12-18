@@ -13,6 +13,7 @@ import {
  TableHeader,
  TableRow
 } from "@/components/ui/table"
+import { CarFront } from "lucide-react"
 
 import { CreateVehicleAssignmentDialog } from "./create-fahrzeugeinsatz-dialog"
 import { FahrzeugRowActions } from "./fahrzeug-row-actions"
@@ -36,8 +37,9 @@ return (
 <CardHeader className="flex flex-row items-center justify-between">
 
 
-<CardTitle>
-Fahrzeugeinsatz
+<CardTitle className="flex items-center gap-2">
+  <CarFront className="h-4 w-4" />
+  Fahrzeugeinsatz
 </CardTitle>
 
 

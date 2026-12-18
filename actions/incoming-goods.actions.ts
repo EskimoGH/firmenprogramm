@@ -134,6 +134,7 @@ export async function saveIncomingGoodsReceipt(formData: FormData) {
 
   revalidatePath(`/projekte/${projectId}`)
   revalidatePath(`/projekte/${projectId}/dokumente`)
+  revalidatePath("/")
 }
 
 export async function deleteIncomingGoodsReceipt(id: string) {
@@ -156,4 +157,5 @@ export async function deleteIncomingGoodsReceipt(id: string) {
 
   revalidatePath(`/projekte/${projectId}`)
   revalidatePath(`/projekte/${projectId}/dokumente`)
+  revalidatePath("/")
 }

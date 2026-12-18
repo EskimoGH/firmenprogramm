@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Container } from "lucide-react"
 
 import { CreateProjectContainerDialog } from "./create-container-dialog"
 
@@ -46,7 +47,8 @@ export function ContainereinsatzCard({
       <CardHeader className="flex flex-row items-center justify-between">
 
 
-        <CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <Container className="h-4 w-4" />
           Containereinsatz
         </CardTitle>
 

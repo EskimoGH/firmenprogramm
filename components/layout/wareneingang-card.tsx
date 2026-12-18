@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Plus, Pencil, Trash2, FileText, Truck } from "lucide-react"
+import { Plus, FileText, Truck } from "lucide-react"
 import { saveIncomingGoodsReceipt, deleteIncomingGoodsReceipt } from "@/actions/incoming-goods.actions"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,6 +16,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table"
 import { formatNumber } from "@/lib/format/number-to"
+import { RowActions } from "@/components/shared/row-actions"
 
 type Receipt = {
   id: string
@@ -94,7 +95,6 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
     startTransition(async () => {
       try {
         await saveIncomingGoodsReceipt(formData)
-        window.alert(editingReceipt ? "Wareneingang aktualisiert." : "Wareneingang gespeichert.")
         closeDialog(false)
         router.refresh()
       } catch (error) {
@@ -108,7 +108,6 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
     startTransition(async () => {
       try {
         await deleteIncomingGoodsReceipt(receipt.id)
-        window.alert("Wareneingang gelöscht.")
         router.refresh()
       } catch (error) {
         window.alert(error instanceof Error ? error.message : "Löschen fehlgeschlagen.")
@@ -120,8 +119,8 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle className="flex items-center gap-2 text-xl">
-            <Truck className="h-5 w-5" /> Wareneingang
+          <CardTitle className="flex items-center gap-2">
+            <Truck className="h-4 w-4" /> Wareneingang
           </CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             Erfasste Lieferungen und Wiegescheine je Angebotsposition
@@ -218,14 +217,10 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
                           <TableCell>{receipt.metalShare == null ? "–" : `${formatNumber(receipt.metalShare)} %`}</TableCell>
                           <TableCell>–</TableCell>
                           <TableCell className="text-right">
-                            <div className="inline-flex gap-1">
-                              <Button size="icon-sm" variant="ghost" onClick={() => openEdit(position, receipt)} aria-label="Wareneingang bearbeiten">
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button size="icon-sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => removeReceipt(receipt)} aria-label="Wareneingang löschen">
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
+                            <RowActions
+                              onEdit={() => openEdit(position, receipt)}
+                              onDelete={() => removeReceipt(receipt)}
+                            />
                           </TableCell>
                         </TableRow>
                       ))}
