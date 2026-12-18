@@ -40,8 +40,13 @@ const categories = [
 },
 
 {
+  key:"DELIVERY_NOTE",
+  title:"05 Wiegeschein"
+},
+
+{
   key:"OTHER",
-  title:"05 Sonstiges"
+  title:"06 Sonstiges"
 },
 
 ]
@@ -99,7 +104,7 @@ return (
 
 {/* Kategorien */}
 
-<div className="grid grid-cols-6 gap-4">
+<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
 
 
 {
