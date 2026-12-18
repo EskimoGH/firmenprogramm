@@ -1,10 +1,9 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { Fragment, useMemo, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, FileText, Truck } from "lucide-react"
-import { toast } from "sonner"
 import { saveIncomingGoodsReceipt, deleteIncomingGoodsReceipt } from "@/actions/incoming-goods.actions"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -95,11 +94,11 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
     startTransition(async () => {
       try {
         await saveIncomingGoodsReceipt(formData)
-        toast.success(editingReceipt ? "Wareneingang aktualisiert." : "Wareneingang gespeichert.")
+        window.alert(editingReceipt ? "Wareneingang aktualisiert." : "Wareneingang gespeichert.")
         closeDialog(false)
         router.refresh()
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Speichern fehlgeschlagen.")
+        window.alert(error instanceof Error ? error.message : "Speichern fehlgeschlagen.")
       }
     })
   }
@@ -109,10 +108,10 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
     startTransition(async () => {
       try {
         await deleteIncomingGoodsReceipt(receipt.id)
-        toast.success("Wareneingang gelöscht.")
+        window.alert("Wareneingang gelöscht.")
         router.refresh()
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Löschen fehlgeschlagen.")
+        window.alert(error instanceof Error ? error.message : "Löschen fehlgeschlagen.")
       }
     })
   }
@@ -174,8 +173,8 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
                   const positionTotal = position.materialValue == null ? null : position.materialValue * position.quantity
 
                   return (
-                    <>
-                      <TableRow key={position.id} className="bg-muted/40 font-medium">
+                    <Fragment key={position.id}>
+                      <TableRow className="bg-muted/40 font-medium">
                         <TableCell>{position.avv}</TableCell>
                         <TableCell className="max-w-[280px] whitespace-normal">
                           <div>{position.description}</div>
@@ -230,7 +229,7 @@ export function WareneingangCard({ positions }: { positions: Position[] }) {
                           </TableCell>
                         </TableRow>
                       ))}
-                    </>
+                    </Fragment>
                   )
                 })}
               </TableBody>
