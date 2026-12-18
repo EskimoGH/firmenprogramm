@@ -19,6 +19,7 @@ import AngebotsCard from "@/components/layout/angebots-card"
 import { AwardDialog } from "@/components/layout/award-dialog"
 import { FahrzeugeinsatzCard } from "@/components/layout/fahrzeugeinsatz-card"
 import { ContainereinsatzCard } from "@/components/layout/containereinsatz-card"
+import { WareneingangCard } from "@/components/layout/wareneingang-card"
 import { ProjectCoverSheetDialog } from "@/components/layout/project-deckblatt-dialog"
 
 import { ProjectStatus } from "@prisma/client"
@@ -168,6 +169,14 @@ export default async function ProjektDetails({
             containers={project.projectContainers}
           />
         </div>
+      )}
+
+      {project.status === ProjectStatus.ZUSCHLAG && (
+        <WareneingangCard
+          positions={project.calculations
+            .filter((calculation) => calculation.awarded)
+            .flatMap((calculation) => calculation.positions)}
+        />
       )}
 
       <div className="mt-6">
