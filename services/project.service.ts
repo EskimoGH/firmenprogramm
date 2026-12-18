@@ -7,7 +7,14 @@ export async function getProjects() {
       calculations: {
         include: {
           summary: true,
-          positions: true,
+          positions: {
+            include: {
+              incomingGoodsReceipts: {
+                include: { document: true },
+                orderBy: { receivedAt: "asc" },
+              },
+            },
+          },
           transports: true,
           additionalCosts:true,
         },
