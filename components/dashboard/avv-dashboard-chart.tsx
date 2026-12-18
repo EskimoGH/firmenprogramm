@@ -16,40 +16,78 @@ import {
   YAxis,
 } from "recharts"
 
-type Entry = {
-  avv: string
+type Period = "week" | "month" | "year"
+type AvvPrefix = "13" | "15"
+
+type DailyPoint = {
   date: string
-  quantity: number
-  type: "received" | "pending"
+  actual: number
+  pending: number
 }
 
 type AvvData = {
+  group: AvvPrefix
   avv: string
   description: string
-  entries: Entry[]
+  daily: DailyPoint[]
 }
 
-type Period = "week" | "month" | "year"
-
-const LIMIT = 38
-
-const COLORS: Record<string, string> = {
-  "130205*": "#2563eb",
-  "130307*": "#16a34a",
-  "130310*": "#d97706",
+type ChartSeries = {
+  avv: string
+  actualKey: string
+  pendingKey: string
+  color: string
+  patternId: string
 }
 
-const AVV_CODES = [
-  "130205*",
-  "130307*",
-  "130310*",
+const GROUPS: {
+  prefix: AvvPrefix
+  title: string
+  limit: number
+}[] = [
+  {
+    prefix: "13",
+    title: "AVV 13 – Mengenübersicht",
+    limit: 38,
+  },
+  {
+    prefix: "15",
+    title: "AVV 15 – Mengenübersicht",
+    limit: 10,
+  },
 ]
 
-const SERIES = AVV_CODES.map((avv) => ({
-  avv,
-  actualKey: `actual_${avv}`,
-  pendingKey: `pending_${avv}`,
-}))
+const COLORS: Record<string, string> = {
+  "130205": "#2563eb",
+  "130307": "#16a34a",
+  "130310": "#d97706",
+}
+
+const FALLBACK_COLORS = [
+  "#7c3aed",
+  "#0891b2",
+  "#db2777",
+  "#65a30d",
+  "#ea580c",
+  "#475569",
+  "#9333ea",
+  "#0d9488",
+]
+
+function normalizeAvv(avv: string) {
+  return avv.trim().replace(/\*+$/, "")
+}
+
+function safeKey(avv: string) {
+  return normalizeAvv(avv).replace(/[^a-zA-Z0-9]/g, "_")
+}
+
+function getColor(avv: string, index: number) {
+  return (
+    COLORS[normalizeAvv(avv)] ??
+    FALLBACK_COLORS[index % FALLBACK_COLORS.length]
+  )
+}
 
 function dateKey(date: Date) {
   const year = date.getFullYear()
@@ -74,24 +112,6 @@ function getBucketDate(date: Date, period: Period) {
 
   if (period === "year") {
     result.setMonth(0, 1)
-  }
-
-  return result
-}
-
-function nextBucket(date: Date, period: Period) {
-  const result = new Date(date)
-
-  if (period === "week") {
-    result.setDate(result.getDate() + 7)
-  }
-
-  if (period === "month") {
-    result.setMonth(result.getMonth() + 1)
-  }
-
-  if (period === "year") {
-    result.setFullYear(result.getFullYear() + 1)
   }
 
   return result
@@ -133,13 +153,23 @@ function formatLabel(date: Date, period: Period) {
   return String(date.getFullYear())
 }
 
-function ChartPatterns() {
+function formatTons(value: number) {
+  return `${value.toLocaleString("de-DE", {
+    maximumFractionDigits: 1,
+  })} t`
+}
+
+function ChartPatterns({
+  series,
+}: {
+  series: ChartSeries[]
+}) {
   return (
     <defs>
-      {AVV_CODES.map((avv) => (
+      {series.map((item) => (
         <pattern
-          key={avv}
-          id={`hatch-${avv.replace("*", "")}`}
+          key={item.patternId}
+          id={item.patternId}
           patternUnits="userSpaceOnUse"
           width="8"
           height="8"
@@ -147,7 +177,7 @@ function ChartPatterns() {
           <rect
             width="8"
             height="8"
-            fill={COLORS[avv]}
+            fill={item.color}
           />
 
           <path
@@ -162,104 +192,106 @@ function ChartPatterns() {
   )
 }
 
-export function AvvDashboardChart({
+function AvvChartPanel({
+  group,
   avvData,
+  period,
+  onPeriodChange,
+  showPeriodControls,
 }: {
+  group: (typeof GROUPS)[number]
   avvData: AvvData[]
+  period: Period
+  onPeriodChange: (period: Period) => void
+  showPeriodControls: boolean
 }) {
-  const [period, setPeriod] = useState<Period>("week")
+  const series = useMemo<ChartSeries[]>(
+    () =>
+      avvData.map((item, index) => {
+        const key = safeKey(item.avv)
+
+        return {
+          avv: item.avv,
+          actualKey: `actual_${key}`,
+          pendingKey: `pending_${key}`,
+          color: getColor(item.avv, index),
+          patternId: `hatch-${group.prefix}-${key}`,
+        }
+      }),
+    [avvData, group.prefix]
+  )
 
   const chartData = useMemo(() => {
-    const entries = avvData.flatMap((item) => item.entries)
+    const allDates = Array.from(
+      new Set(
+        avvData.flatMap((item) =>
+          item.daily.map((point) => point.date)
+        )
+      )
+    ).sort()
 
-    if (entries.length === 0) {
+    if (allDates.length === 0) {
       return []
     }
 
-    const dates = entries.map((entry) =>
-      getBucketDate(new Date(entry.date), period)
-    )
-
-    const minDate = new Date(
-      Math.min(...dates.map((date) => date.getTime()))
-    )
-
-    const maxDate = new Date(
-      Math.max(...dates.map((date) => date.getTime()))
-    )
-
-    const grouped = new Map<string, Record<string, number>>()
-
-    entries.forEach((entry) => {
-      const bucket = dateKey(
-        getBucketDate(new Date(entry.date), period)
-      )
-
-      if (!grouped.has(bucket)) {
-        grouped.set(bucket, {})
-      }
-
-      const values = grouped.get(bucket)!
-
-      const key =
-        entry.type === "received"
-          ? `actual_${entry.avv}`
-          : `pending_${entry.avv}`
-
-      values[key] = (values[key] ?? 0) + entry.quantity
-    })
-
-    const result = []
-
-    let current = minDate
-
-    while (current <= maxDate) {
-      const key = dateKey(current)
-      const values = grouped.get(key) ?? {}
-
+    const dailyRows = allDates.map((date) => {
       const row: Record<string, string | number> = {
-        date: key,
-        label: formatLabel(current, period),
+        date,
       }
 
-      SERIES.forEach((series) => {
-        row[series.actualKey] =
-          values[series.actualKey] ?? 0
+      avvData.forEach((item) => {
+        const point = item.daily.find(
+          (entry) => entry.date === date
+        )
 
-        row[series.pendingKey] =
-          values[series.pendingKey] ?? 0
+        const key = safeKey(item.avv)
+
+        row[`actual_${key}`] = point?.actual ?? 0
+        row[`pending_${key}`] = point?.pending ?? 0
       })
 
-      result.push(row)
+      return row
+    })
 
-      current = nextBucket(current, period)
-    }
+    // Bei Wochen, Monaten und Jahren wird jeweils
+    // der letzte Tagesbestand des Zeitraums angezeigt.
+    const grouped = new Map<
+      string,
+      Record<string, string | number>
+    >()
 
-    return result
+    dailyRows.forEach((row) => {
+      const date = new Date(`${row.date}T12:00:00`)
+      const bucketDate = getBucketDate(date, period)
+      const bucketKey = dateKey(bucketDate)
+
+      grouped.set(bucketKey, {
+        ...row,
+        date: bucketKey,
+        label: formatLabel(bucketDate, period),
+      })
+    })
+
+    return Array.from(grouped.values())
   }, [avvData, period])
 
   const maxQuantity = Math.max(
-    LIMIT,
+    group.limit,
     ...chartData.map((row) =>
-      SERIES.reduce(
-        (sum, series) =>
+      series.reduce(
+        (sum, item) =>
           sum +
-          Number(row[series.actualKey] ?? 0) +
-          Number(row[series.pendingKey] ?? 0),
+          Number(row[item.actualKey] ?? 0) +
+          Number(row[item.pendingKey] ?? 0),
         0
       )
     )
   )
 
   const yMax = Math.max(
-    45,
+    Math.ceil((group.limit * 1.15) / 5) * 5,
     Math.ceil(maxQuantity / 5) * 5
   )
-
-  const formatTons = (value: number) =>
-    `${value.toLocaleString("de-DE", {
-      maximumFractionDigits: 1,
-    })} t`
 
   return (
     <div className="w-full min-w-0 rounded-xl border bg-card p-6 space-y-6">
@@ -268,43 +300,43 @@ export function AvvDashboardChart({
 
         <div>
           <h2 className="text-xl font-semibold">
-            AVV 13 – Mengenübersicht
+            {group.title}
           </h2>
 
           <p className="text-sm text-muted-foreground mt-1">
-            Angebotsmengen und tatsächliche Wareneingänge
+            Tatsächlicher Bestand und erwartete Zuschlagsmengen
           </p>
         </div>
 
-        <div className="flex rounded-lg border p-1 gap-1">
-
-          {(
-            [
-              ["week", "Wochen"],
-              ["month", "Monate"],
-              ["year", "Jahre"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              onClick={() => setPeriod(value)}
-              className={`rounded-md px-3 py-2 text-sm transition ${
-                period === value
-                  ? "bg-primary text-primary-foreground"
-                  : "hover:bg-muted"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-
-        </div>
+        {showPeriodControls && (
+          <div className="flex rounded-lg border p-1 gap-1">
+            {(
+              [
+                ["week", "Wochen"],
+                ["month", "Monate"],
+                ["year", "Jahre"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                onClick={() => onPeriodChange(value)}
+                className={`rounded-md px-3 py-2 text-sm transition ${
+                  period === value
+                    ? "bg-primary text-primary-foreground"
+                    : "hover:bg-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-3">
 
-        {avvData.map((item) => (
+        {avvData.map((item, index) => (
           <div
             key={item.avv}
             className="flex items-center gap-2 text-sm"
@@ -312,7 +344,7 @@ export function AvvDashboardChart({
             <div
               className="h-3 w-3 rounded-sm"
               style={{
-                backgroundColor: COLORS[item.avv],
+                backgroundColor: getColor(item.avv, index),
               }}
             />
 
@@ -334,7 +366,7 @@ export function AvvDashboardChart({
 
         <div className="flex items-center gap-2">
           <div className="h-4 w-4 border border-slate-400 bg-slate-400" />
-          <span>Wiegeschein – tatsächlicher Eingang</span>
+          <span>Tatsächlicher Bestand</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -345,19 +377,19 @@ export function AvvDashboardChart({
                 "repeating-linear-gradient(135deg, #94a3b8 0px, #94a3b8 2px, transparent 2px, transparent 5px)",
             }}
           />
-          <span>Angebot – noch ausstehende Menge</span>
+          <span>Erwartet – noch nicht angeliefert</span>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="h-0.5 w-6 bg-red-500" />
-          <span>Maximalgrenze: 38 t</span>
+          <span>Maximalgrenze: {group.limit} t</span>
         </div>
 
       </div>
 
       {chartData.length === 0 ? (
         <div className="flex h-[350px] items-center justify-center text-muted-foreground">
-          Noch keine bezuschlagten AVV-13-Mengen vorhanden.
+          Noch keine bezuschlagten AVV-{group.prefix}-Mengen vorhanden.
         </div>
       ) : (
         <div className="w-full min-w-0">
@@ -368,7 +400,7 @@ export function AvvDashboardChart({
           >
 
             <ResponsiveContainer width="100%" height="100%">
-                
+
               <BarChart
                 data={chartData}
                 margin={{
@@ -380,7 +412,11 @@ export function AvvDashboardChart({
                 barCategoryGap="25%"
               >
 
-                <Customized component={ChartPatterns} />
+                <Customized
+                  component={
+                    <ChartPatterns series={series} />
+                  }
+                />
 
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -416,41 +452,43 @@ export function AvvDashboardChart({
                   ]}
                 />
 
-                {SERIES.map((series) => (
+                {series.map((item) => (
                   <Bar
-                    key={series.avv}
-                    dataKey={series.actualKey}
-                    name={`${series.avv} – Wareneingang`}
+                    key={item.avv}
+                    dataKey={item.actualKey}
+                    name={`${item.avv} – Bestand`}
                     stackId="gesamt"
-                    fill={COLORS[series.avv]}
+                    fill={item.color}
                     isAnimationActive={false}
                   />
                 ))}
 
-                {SERIES.map((series) => (
+                {series.map((item) => (
                   <Bar
-                    key={`pending-${series.avv}`}
-                    dataKey={series.pendingKey}
-                    name={`${series.avv} – Angebot`}
+                    key={`pending-${item.avv}`}
+                    dataKey={item.pendingKey}
+                    name={`${item.avv} – erwartet`}
                     stackId="gesamt"
-                    fill={`url(#hatch-${series.avv.replace("*", "")})`}
+                    fill={`url(#${item.patternId})`}
                     isAnimationActive={false}
                   />
                 ))}
+
                 <ReferenceArea
-                    y1={LIMIT}
-                    y2={yMax}
-                    fill="#94a3b8"
-                    fillOpacity={0.5}
-                    stroke="none"
-                    />
+                  y1={group.limit}
+                  y2={yMax}
+                  fill="#94a3b8"
+                  fillOpacity={0.5}
+                  stroke="none"
+                />
+
                 <ReferenceLine
-                  y={LIMIT}
+                  y={group.limit}
                   stroke="#dc2626"
                   strokeWidth={2}
                   strokeDasharray="6 3"
                   label={{
-                    value: "38 t",
+                    value: `${group.limit} t`,
                     position: "insideTopRight",
                     fill: "#dc2626",
                     fontSize: 12,
@@ -467,12 +505,40 @@ export function AvvDashboardChart({
       )}
 
       <p className="text-xs text-muted-foreground">
-        Die schraffierte Menge entspricht dem noch offenen
-        Anteil der bezuschlagten Angebotsmenge. Tatsächliche
-        Wareneingänge werden vollständig berücksichtigt,
-        auch bei Überlieferung. Die 38-t-Grenze bezieht
-        sich auf die Summe aller drei AVV.
+        Jeder Balken zeigt den Bestand zum Ende des jeweiligen
+        Zeitraums. Die schraffierte Menge entspricht den noch
+        nicht angelieferten Restmengen aus Zuschlägen. Bei
+        Wareneingang wird die Menge vom erwarteten in den
+        tatsächlichen Bestand übertragen. Die Grenze gilt für
+        die Summe aller dargestellten AVV-Codes.
       </p>
+
+    </div>
+  )
+}
+
+export function AvvDashboardChart({
+  avvData,
+}: {
+  avvData: AvvData[]
+}) {
+  const [period, setPeriod] = useState<Period>("week")
+
+  return (
+    <div className="space-y-8">
+
+      {GROUPS.map((group, index) => (
+        <AvvChartPanel
+          key={group.prefix}
+          group={group}
+          avvData={avvData.filter(
+            (item) => item.group === group.prefix
+          )}
+          period={period}
+          onPeriodChange={setPeriod}
+          showPeriodControls={index === 0}
+        />
+      ))}
 
     </div>
   )
