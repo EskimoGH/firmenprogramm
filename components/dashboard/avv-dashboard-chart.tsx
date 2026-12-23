@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useMemo, useState } from "react"
@@ -16,8 +15,8 @@ import {
   YAxis,
 } from "recharts"
 
-type Period = "week" | "month" | "year"
-type AvvPrefix = "13" | "15"
+type Period = "day" | "week" | "month" | "year"
+type AvvPrefix = "13" | "15" | "16" | "17" | "19" | "20"
 
 type DailyPoint = {
   date: string
@@ -47,13 +46,33 @@ const GROUPS: {
 }[] = [
   {
     prefix: "13",
-    title: "AVV 13 – Mengenübersicht",
+    title: "AVV-Gruppe 13 – Mengenübersicht",
     limit: 38,
   },
   {
     prefix: "15",
-    title: "AVV 15 – Mengenübersicht",
+    title: "AVV-Gruppe 15 – Mengenübersicht",
     limit: 10,
+  },
+  {
+    prefix: "16",
+    title: "AVV-Gruppe 16 – Mengenübersicht",
+    limit: 173,
+  },
+  {
+    prefix: "17",
+    title: "AVV-Gruppe 17 – Mengenübersicht",
+    limit: 318,
+  },
+  {
+    prefix: "19",
+    title: "AVV-Gruppe 19 – Mengenübersicht",
+    limit: 75,
+  },
+  {
+    prefix: "20",
+    title: "AVV-Gruppe 20 – Mengenübersicht",
+    limit: 1,
   },
 ]
 
@@ -61,10 +80,10 @@ const COLORS: Record<string, string> = {
   "130205": "#2563eb",
   "130307": "#16a34a",
   "130310": "#d97706",
+  "170204": "#7c3aed",
 }
 
 const FALLBACK_COLORS = [
-  "#7c3aed",
   "#0891b2",
   "#db2777",
   "#65a30d",
@@ -72,6 +91,7 @@ const FALLBACK_COLORS = [
   "#475569",
   "#9333ea",
   "#0d9488",
+  "#be123c",
 ]
 
 function normalizeAvv(avv: string) {
@@ -123,6 +143,7 @@ function getWeekNumber(date: Date) {
   temp.setDate(temp.getDate() + 3 - ((temp.getDay() + 6) % 7))
 
   const firstThursday = new Date(temp.getFullYear(), 0, 4)
+
   firstThursday.setDate(
     firstThursday.getDate() +
       3 -
@@ -139,6 +160,13 @@ function getWeekNumber(date: Date) {
 }
 
 function formatLabel(date: Date, period: Period) {
+  if (period === "day") {
+    return date.toLocaleDateString("de-DE", {
+      day: "2-digit",
+      month: "2-digit",
+    })
+  }
+
   if (period === "week") {
     return `KW ${String(getWeekNumber(date)).padStart(2, "0")} ${date.getFullYear()}`
   }
@@ -253,8 +281,19 @@ function AvvChartPanel({
       return row
     })
 
-    // Bei Wochen, Monaten und Jahren wird jeweils
-    // der letzte Tagesbestand des Zeitraums angezeigt.
+    if (period === "day") {
+      return dailyRows.map((row) => {
+        const date = new Date(`${row.date}T12:00:00`)
+
+        return {
+          ...row,
+          label: formatLabel(date, period),
+        }
+      })
+    }
+
+    // Für Wochen, Monate und Jahre wird der letzte
+    // Tagesbestand des jeweiligen Zeitraums verwendet.
     const grouped = new Map<
       string,
       Record<string, string | number>
@@ -275,18 +314,20 @@ function AvvChartPanel({
     return Array.from(grouped.values())
   }, [avvData, period])
 
-  const maxQuantity = Math.max(
-    group.limit,
-    ...chartData.map((row) =>
-      series.reduce(
-        (sum, item) =>
-          sum +
-          Number(row[item.actualKey] ?? 0) +
-          Number(row[item.pendingKey] ?? 0),
-        0
-      )
-    )
-  )
+const maxQuantity = Math.max(
+  group.limit,
+  ...chartData.map((row) => {
+    const values = row as Record<string, string | number>;
+
+    return series.reduce(
+      (sum, item) =>
+        sum +
+        Number(values[item.actualKey] ?? 0) +
+        Number(values[item.pendingKey] ?? 0),
+      0
+    );
+  })
+);
 
   const yMax = Math.max(
     Math.ceil((group.limit * 1.15) / 5) * 5,
@@ -294,24 +335,23 @@ function AvvChartPanel({
   )
 
   return (
-    <div className="w-full min-w-0 rounded-xl border bg-card p-6 space-y-6">
-
+    <div className="w-full min-w-0 space-y-6 rounded-xl border bg-card p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
         <div>
           <h2 className="text-xl font-semibold">
             {group.title}
           </h2>
 
-          <p className="text-sm text-muted-foreground mt-1">
-            Tatsächlicher Bestand und erwartete Zuschlagsmengen
+          <p className="mt-1 text-sm text-muted-foreground">
+            Tatsächlicher Bestand und geplante Zuschlagsmengen
           </p>
         </div>
 
         {showPeriodControls && (
-          <div className="flex rounded-lg border p-1 gap-1">
+          <div className="flex flex-wrap gap-1 rounded-lg border p-1">
             {(
               [
+                ["day", "Tage"],
                 ["week", "Wochen"],
                 ["month", "Monate"],
                 ["year", "Jahre"],
@@ -331,11 +371,9 @@ function AvvChartPanel({
             ))}
           </div>
         )}
-
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-3">
-
         {avvData.map((item, index) => (
           <div
             key={item.avv}
@@ -353,17 +391,15 @@ function AvvChartPanel({
                 {item.avv}
               </span>
 
-              <span className="text-muted-foreground ml-1">
+              <span className="ml-1 text-muted-foreground">
                 {item.description}
               </span>
             </div>
           </div>
         ))}
-
       </div>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-
         <div className="flex items-center gap-2">
           <div className="h-4 w-4 border border-slate-400 bg-slate-400" />
           <span>Tatsächlicher Bestand</span>
@@ -377,14 +413,13 @@ function AvvChartPanel({
                 "repeating-linear-gradient(135deg, #94a3b8 0px, #94a3b8 2px, transparent 2px, transparent 5px)",
             }}
           />
-          <span>Erwartet – noch nicht angeliefert</span>
+          <span>Geplant – noch nicht angeliefert</span>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="h-0.5 w-6 bg-red-500" />
           <span>Maximalgrenze: {group.limit} t</span>
         </div>
-
       </div>
 
       {chartData.length === 0 ? (
@@ -393,14 +428,11 @@ function AvvChartPanel({
         </div>
       ) : (
         <div className="w-full min-w-0">
-
           <div
             className="w-full min-w-0"
             style={{ height: 420 }}
           >
-
             <ResponsiveContainer width="100%" height="100%">
-
               <BarChart
                 data={chartData}
                 margin={{
@@ -411,7 +443,6 @@ function AvvChartPanel({
                 }}
                 barCategoryGap="25%"
               >
-
                 <Customized
                   component={
                     <ChartPatterns series={series} />
@@ -467,7 +498,7 @@ function AvvChartPanel({
                   <Bar
                     key={`pending-${item.avv}`}
                     dataKey={item.pendingKey}
-                    name={`${item.avv} – erwartet`}
+                    name={`${item.avv} – geplant`}
                     stackId="gesamt"
                     fill={`url(#${item.patternId})`}
                     isAnimationActive={false}
@@ -494,25 +525,21 @@ function AvvChartPanel({
                     fontSize: 12,
                   }}
                 />
-
               </BarChart>
-
             </ResponsiveContainer>
-
           </div>
-
         </div>
       )}
 
       <p className="text-xs text-muted-foreground">
-        Jeder Balken zeigt den Bestand zum Ende des jeweiligen
-        Zeitraums. Die schraffierte Menge entspricht den noch
-        nicht angelieferten Restmengen aus Zuschlägen. Bei
-        Wareneingang wird die Menge vom erwarteten in den
-        tatsächlichen Bestand übertragen. Die Grenze gilt für
-        die Summe aller dargestellten AVV-Codes.
+        Jeder Balken zeigt den Bestand zum Ende des Tages
+        beziehungsweise des gewählten Zeitraums. Die
+        schraffierte Menge entspricht den noch nicht
+        angelieferten Restmengen aus Zuschlägen. Bei
+        Wareneingang wird die Menge vom geplanten in den
+        tatsächlichen Bestand übertragen. Die Maximalgrenze
+        gilt für die Summe aller AVV-Codes dieser Gruppe.
       </p>
-
     </div>
   )
 }
@@ -526,7 +553,6 @@ export function AvvDashboardChart({
 
   return (
     <div className="space-y-8">
-
       {GROUPS.map((group, index) => (
         <AvvChartPanel
           key={group.prefix}
@@ -539,7 +565,6 @@ export function AvvDashboardChart({
           showPeriodControls={index === 0}
         />
       ))}
-
     </div>
   )
 }

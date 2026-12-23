@@ -1,98 +1,66 @@
+"use client"
+
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuItem,
-} from "@/components/ui/sidebar"
-
-import {
-  FolderKanban,
   FileText,
-  Home,
+  FolderKanban,
 } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 
 export function ProjectSidebar({
   projectId,
-}:{
-  projectId:string
+}: {
+  projectId: string
 }) {
+  const pathname = usePathname()
 
-
-const items = [
-  {
-    title:"Übersicht",
-    url:"/projekte",
-    icon:Home,
-  },
-  
+  const items = [
     {
-    title:"Projekt",
-    url:`/projekte/${projectId}`,
-    icon:FolderKanban,
-  },
-  {
-    title:"Dokumente",
-    url:`/projekte/${projectId}/dokumente`,
-    icon:FileText,
-  },
-]
+      title: "Projektübersicht",
+      url: `/projekte/${projectId}`,
+      icon: FolderKanban,
+    },
+    {
+      title: "Dokumente",
+      url: `/projekte/${projectId}/dokumente`,
+      icon: FileText,
+    },
+  ]
 
+  return (
+    <aside className="w-full shrink-0 border-b bg-muted/20 p-3 lg:w-56 lg:border-b-0 lg:border-r lg:p-4">
+      <div className="mb-3 px-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Projektbereich
+        </p>
+      </div>
 
-return (
+      <nav className="flex gap-2 overflow-x-auto lg:flex-col">
+        {items.map((item) => {
+          const active = pathname === item.url
 
-<Sidebar>
+          return (
+            <Link
+              key={item.title}
+              href={item.url}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
+                active
+                  ? "bg-primary text-primary-foreground font-medium"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              <item.icon className="h-4 w-4 shrink-0" />
 
-<SidebarContent>
-
-<SidebarGroup>
-
-<SidebarGroupLabel>
-Projekt
-</SidebarGroupLabel>
-
-
-<SidebarGroupContent>
-
-<SidebarMenu>
-
-{items.map((item)=>(
-<SidebarMenuItem key={item.title}>
-
-<Link
-href={item.url}
-className="flex items-center gap-2"
->
-
-<item.icon />
-
-<span>
-{item.title}
-</span>
-
-</Link>
-
-
-</SidebarMenuItem>
-))}
-
-
-</SidebarMenu>
-
-
-</SidebarGroupContent>
-
-</SidebarGroup>
-
-</SidebarContent>
-
-</Sidebar>
-
-)
-
+              <span>{item.title}</span>
+            </Link>
+          )
+        })}
+      </nav>
+    </aside>
+  )
 }
